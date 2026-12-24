@@ -1,21 +1,28 @@
-# MultiHero – Web Port
+<p align="center">
+  <img src="docs/icon.png" width="96" alt="MultiHero icon">
+</p>
 
-Play **MultiHero 0.96**, the 2D multiplayer platform fighting game by **mhman**, in a web browser.
+<h1 align="center">MultiHero Web</h1>
+
+<p align="center">
+  Play <b>MultiHero 0.96</b>, the 2D multiplayer platform fighting game by <b>mhman</b>, in a web browser.
+</p>
+
+<p align="center">
+  <a href="https://github.com/richardyusan/multihero-web/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/richardyusan/multihero-web"></a>
+  <img alt="built with: WebAssembly" src="https://img.shields.io/badge/built%20with-WebAssembly-654FF0?logo=webassembly&logoColor=white">
+  <img alt="crossplay: Web ↔ Android ↔ PC" src="https://img.shields.io/badge/crossplay-Web%20%E2%86%94%20Android%20%E2%86%94%20PC-3DDC84">
+  <a href="LICENSE"><img alt="Port code: MIT" src="https://img.shields.io/badge/port%20code-MIT-blue"></a>
+</p>
 
 <p align="center">
   <a href="https://richardyusan.github.io/multihero-web/"><b>▶&nbsp;&nbsp;PLAY NOW IN YOUR BROWSER</b></a><br>
   <sub>Free, no install · keyboard, mouse, gamepad or touch · online multiplayer · about 12 MB download</sub>
 </p>
 
-The original Blitz3D / Blitz BASIC source is kept **unchanged**. A small transpiler turns it into C++,
-a tiny 2D runtime replaces Blitz, and Emscripten compiles everything to **WebAssembly**. No game
-engine, no plugins: one HTML page, one `.wasm` file and the game data.
-
-This is the browser version of the [MultiHero Android port](https://github.com/richardyusan/multihero-android);
-both share the same transpiler and runtime. **Version 1.7.0** (same number as the Android port) –
-see [CHANGELOG.md](CHANGELOG.md).
-
-[![MultiHero in the browser](docs/screenshots/gameplay.png)](https://richardyusan.github.io/multihero-web/)
+<p align="center">
+  <a href="https://richardyusan.github.io/multihero-web/"><img src="docs/screenshots/gameplay.png" alt="MultiHero in the browser"></a>
+</p>
 
 | Menu | Character select |
 |---|---|
@@ -24,6 +31,13 @@ see [CHANGELOG.md](CHANGELOG.md).
 | ![Online room list](docs/screenshots/online_lobby.png) | ![Online room](docs/screenshots/online_room.png) |
 | **Online match** | **Phone (touch controls)** |
 | ![Online match](docs/screenshots/online_match.png) | ![Phone layout](docs/screenshots/phone.png) |
+
+The original Blitz3D / Blitz BASIC source is kept **unchanged**. A small transpiler turns it into C++,
+a tiny 2D runtime replaces Blitz, and Emscripten compiles everything to **WebAssembly**. No game
+engine, no plugins: one HTML page, one `.wasm` file and the game data.
+
+This is the browser version of the [MultiHero Android port](https://github.com/richardyusan/multihero-android);
+both share the same transpiler and runtime. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -221,6 +235,14 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (transpiler and runtim
 - Tested in Chromium (desktop and phone-sized touch layout). Please report problems in other
   browsers in the Issues.
 
+## The MultiHero family
+
+| Repository | What it is |
+|---|---|
+| [multihero-android](https://github.com/richardyusan/multihero-android) | Android app |
+| [multihero-online](https://github.com/richardyusan/multihero-online) | Windows and Linux version |
+| [multihero-server](https://github.com/richardyusan/multihero-server) | Online rooms for all of them (Cloudflare Worker) |
+
 ## Credits
 
 - **MultiHero** and its source code: **mhman**, the creator of MultiHero. All credit for the game goes to him.
@@ -237,7 +259,7 @@ remain under their owners' terms — see [NOTICE.md](NOTICE.md).
 
 To support this porting project, you can donate:
 
-| Koin | Jaringan | Alamat |
+| Coin | Network | Address |
 |---|---|---|
 | BTC | Bitcoin | `1455F5BFc41XKc1Tjg8himciuiZXtHdrsz` |
 | ETH | Ethereum (ERC-20) | `0x411bd0C7a9A18d5A66B79F8C8c9D2b214D4A8214` |
