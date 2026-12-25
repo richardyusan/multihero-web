@@ -226,6 +226,26 @@ Case 10: ;Richter Belmont
 	zJumpSnd(n)=shotwallsnd
 
 
+Case 11: ;Bayu  [android port]
+	zBlowDist(n,1)=40
+	zBlowDist(n,2)=36
+	zBlowDist(n,4)=36
+	zBlowDist(n,5)=30
+	zBlowDist(n,7)=300
+	zBlowDist(n,9)=110	:dangerMove9(n)=1
+	zBlowDist(n,10)=28
+	zBlowDist(n,11)=80
+	zBlowDist(n,14)=90
+	zxHand(n,0)=10 :zyHand(n,0)=24
+	zxHand(n,1)=10 :zyHand(n,1)=24
+	zxHand(n,2)=10 :zyHand(n,2)=24
+	zxHand(n,3)=10 :zyHand(n,3)=24
+	zDtopSpeed(n)=2.4
+	zTopSpeed(n)=zDtopSpeed(n)
+	zjumplimit(n)=22
+	zRollOnImpact(n)=1
+	zJumpSnd(n)=shotwallsnd
+
 Case 30: ;Pig  [android port] reach matches the bite written in DoPig (was 60-80: it bit thin air)
 	zBlowDist(n,1)=28
 	zBlowDist(n,2)=28
@@ -275,27 +295,27 @@ Case 32: ;Foot Clan
 	zNoAirSpecial(n)=1
 
 Case 33: ;Shredder
-	zBlowDist(n,1)=50
+	zBlowDist(n,1)=36
 	zBlowDist(n,2)=50
-	zBlowDist(n,4)=50
-	zBlowDist(n,5)=50
+	zBlowDist(n,4)=40
+	zBlowDist(n,5)=30
 	zBlowDist(n,7)=85	;[android port] blade dash reach (was 110)
 	zBlowDist(n,9)=85	:dangerMove9(n)=0
-	zBlowDist(n,10)=50
-	zBlowDist(n,11)=50
+	zBlowDist(n,10)=30
+	zBlowDist(n,11)=40
 	zBlowDist(n,14)=85
 	zDontPickItem(n)=1
 
 Case 34: ;Thug
-	zBlowDist(n,1)=40
+	zBlowDist(n,1)=38
 	zBlowDist(n,2)=60
 	zBlowDist(n,4)=40
-	zBlowDist(n,5)=40
-	zBlowDist(n,7)=40
+	zBlowDist(n,5)=24
+	zBlowDist(n,7)=38
 	zBlowDist(n,9)=40	:dangerMove9(n)=0
-	zBlowDist(n,10)=40
-	zBlowDist(n,11)=40
-	zBlowDist(n,14)=40
+	zBlowDist(n,10)=24
+	zBlowDist(n,11)=38
+	zBlowDist(n,14)=38
 	zDontPickItem(n)=1
 	zNoAirSpecial(n)=1
 	zRollOnImpact(n)=1
@@ -589,6 +609,8 @@ Case 52: ;punching bag
 
 End Select
 
+If curGuy(n) > 29 Then jutsuReach(n)	;[android port]
+If n < 5 And curGuy(n) > 29 Then portTuneEnemy(n)	;[android port] an enemy played by a person / VS CPU
 
 End Function
 ;-----------shotData--------------------------------------------
@@ -826,6 +848,64 @@ Case 15	;ryu hayabusa ninja star
 	shotPic_(n,2)=shotImage(13)
 	shotFramesAmount(n)=2
 	shotFrameTime(n)=2
+	shotSound(n)=slashSnd
+
+Case 61	;[android port] blade wave (shredder's jutsu)
+	shotspeed(n)=5
+	shotsize(n)=20
+	shotheight(n)=44
+	shotSide(n)=10
+	shotdamage(n)=8
+	shotHitXspeed(n)=5
+	shotHitYspeed(n)=3
+	shotFallTime(n)=45
+	shotDuration(n)=70
+	shotMaxSpeed(n)=shotSpeed(n)
+	shotChunkType(n)=20
+	shotPic(n,1)=shotImage(41)
+	shotPic_(n,1)=shotImage_(41)
+	shotPic(n,2)=shotImage(42)
+	shotPic_(n,2)=shotImage_(42)
+	shotFramesAmount(n)=2
+	shotFrameTime(n)=3
+	shotSound(n)=slashSnd
+
+Case 62	;[android port] last bullet of the thief's jutsu
+	shotspeed(n)=9
+	shotsize(n)=40
+	shotheight(n)=6
+	shotSide(n)=20
+	shotdamage(n)=14
+	shotHitXspeed(n)=7
+	shotHitYspeed(n)=3
+	shotFallTime(n)=60
+	shotDuration(n)=200
+	shotMaxSpeed(n)=shotSpeed(n)
+	shotChunkType(n)=25
+	shotTrailType(n)=1
+	shotHitTrail(n)=2
+	shotPic(n,1)=shotImage(29)
+	shotPic_(n,1)=shotImage_(29)
+	shotSound(n)=explodeSnd
+
+Case 60	;[android port] bayu's wind disc
+	shotspeed(n)=4
+	shotsize(n)=16
+	shotheight(n)=16
+	shotSide(n)=9
+	shotdamage(n)=6
+	shotHitXspeed(n)=3
+	shotHitYspeed(n)=2
+	shotFallTime(n)=30
+	shotDuration(n)=200
+	shotMaxSpeed(n)=shotSpeed(n)
+	shotChunkType(n)=5
+	shotPic(n,1)=shotImage(39)
+	shotPic_(n,1)=shotImage(39)
+	shotPic(n,2)=shotImage(40)
+	shotPic_(n,2)=shotImage(40)
+	shotFramesAmount(n)=2
+	shotFrameTime(n)=3
 	shotSound(n)=slashSnd
 
 Case 16	;ninja star Uturn boomerang effect
@@ -1412,6 +1492,35 @@ Case 52: 	;yellow Ray Impact 2
 	If chunkSeq(n) > 1 Then chunk(n)=0
 
 
+;[android port] effects of the enemies' jutsu (pictures: tools/mkfx.py)
+Case 60	;dark spike out of the floor
+	i=3
+	If chunkSeq(n) < 3 Or chunkSeq(n) > 25 Then i=1
+	If (chunkSeq(n) => 3 And chunkSeq(n) < 6) Or (chunkSeq(n) > 21 And chunkSeq(n) < 26) Then i=2
+	If chunkSeq(n) => 6 And chunkSeq(n) < 12 Then i=4
+	chunkPic(n)=ptPic(51,i):chunkPic_(n)=ptPic_(51,i)
+	If chunkSeq(n) > 28 Then chunk(n)=0
+Case 61	;lightning
+	i=1+((chunkSeq(n)/3) Mod 3)
+	chunkPic(n)=ptPic(52,i):chunkPic_(n)=ptPic_(52,i)
+	If chunkSeq(n) > 12 Then chunk(n)=0
+Case 62	;dust
+	i=1+(chunkSeq(n)/5) : If i > 3 Then i=3
+	chunkPic(n)=ptPic(53,i):chunkPic_(n)=ptPic_(53,i)
+	If chunkSeq(n) > 14 Then chunk(n)=0
+Case 63	;acid splash
+	i=1+(chunkSeq(n)/5) : If i > 3 Then i=3
+	chunkPic(n)=ptPic(54,i):chunkPic_(n)=ptPic_(54,i)
+	If chunkSeq(n) > 14 Then chunk(n)=0
+Case 64	;claw cut
+	i=1+(chunkSeq(n)/3) : If i > 3 Then i=3
+	chunkPic(n)=ptPic(55,i):chunkPic_(n)=ptPic_(55,i)
+	If chunkSeq(n) > 8 Then chunk(n)=0
+Case 65	;pillar of fire
+	i=2 : If chunkSeq(n) < 4 Or chunkSeq(n) > 16 Then i=1
+	chunkPic(n)=ptPic(11,i):chunkPic_(n)=ptPic(11,i)
+	If chunkSeq(n) > 20 Then chunk(n)=0
+
 Case 40:a=10	;tutorial 1 - double jump
 	
 	message=1 : messageN=n
@@ -1659,6 +1768,7 @@ End Function
 Function objData(n,e)
 
 objHitChunk(n)=5
+objMate(n)=0
 objNoGrav(n)=0
 objTrailType(n)=0
 objSuper(n)=0
@@ -2474,10 +2584,12 @@ zpic_(n,15,12)=LoadImage(gfxdir$ + "zgrab12_.bmp")
 ;add character (stuff the must be loaded the first time, such as sounds. Don't worry about the pics)
 
 If n=44 Then    ;Venom
-	For i=0 To 7
-	 zpic(n,2,i)=zpic(n,1,0)
-	 zpic_(n,2,i)=zpic_(n,1,0)
+	For i=1 To 7	;[android port] knocked back = air sprite, on the floor = duck (was: standing)
+	 zpic(n,2,i)=zpic(n,4,1)
+	 zpic_(n,2,i)=zpic_(n,4,1)
 	Next
+	zpic(n,2,0)=zpic(n,3,1)
+	zpic_(n,2,0)=zpic_(n,3,1)
 	For i=2 To 4
 	 zpic(n,5,i)=zpic(n,5,1)
 	 zpic_(n,5,i)=zpic_(n,5,1)
@@ -2569,7 +2681,7 @@ If n=7 Then ;Batman
 	If CapeSnd=0 Then CapeSnd=LoadSound(soundsdir$ + "cape.wav")
 EndIf
 
-If n=6 Or n=51 Then
+If n=6 Or n=51 Or n=11 Then
     If swordSnd=0 Then swordSnd=LoadSound(soundsdir$ + "sword.wav")
 	If hayabusaSnd=0 Then hayabusaSnd=LoadSound(soundsdir$ + "hayabusa.wav")
 EndIf
@@ -2751,5 +2863,7 @@ If n=31 Then
 	zpic_(n,5,i)=zpic_(n,4,1)
 	Next
 EndIf
+
+If zpic(n,20,1)=0 And portIsEnemy(n) Then zpic(n,20,1)=jutsuPic(n,2):zpic_(n,20,1)=jutsuPic(n,4)	;[android port]
 
 End Function

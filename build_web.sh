@@ -32,7 +32,7 @@ python3 "$HERE/tools/bb2cpp.py" "$HERE/src/mh.bb" "$GEN/mh.cpp" "$HERE"/runtime/
 DATA_FLAGS=""
 if [ -z "$CODE_ONLY" ]; then
   echo "== 2. assets"
-  python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$GEN/assets" "$HERE/config"
+  python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$GEN/assets" "$HERE/config" "$HERE/port_assets"
   DATA_FLAGS="--preload-file $GEN/assets@/assets"
   LZ4="-sLZ4"   # game data compressed with LZ4 (~3x smaller download, unpacked on demand)
 fi
@@ -44,16 +44,17 @@ CXXFLAGS="-std=c++17 $OPT -fwrapv -ffp-contract=off -w -I$HERE/runtime"
 # bb_main() that becomes one 400 KB function and the link never finishes (or the browser
 # rejects it: "local count too large"). Not inlining mh.cpp keeps the link at about a minute.
 MHFLAGS=""; [ "$ASYNC" = "jspi" ] || MHFLAGS="-fno-inline-functions"
-PIDS=""
+PIDS=""; OBJS=()
 for f in "$GEN/mh.cpp" "$HERE/runtime/bbrt.cpp" "$HERE/runtime/mh_glue.cpp" "$HERE/runtime/web_main.cpp" "$HERE"/runtime/net/*.cpp; do
   X=""; [ "$(basename "$f")" = "mh.cpp" ] && X="$MHFLAGS"
-  em++ $CXXFLAGS $X -c "$f" -o "$GEN/$(basename "${f%.cpp}").o" & PIDS="$PIDS $!"
+  O="$GEN/$(basename "${f%.cpp}").o"; OBJS+=("$O")
+  em++ $CXXFLAGS $X -c "$f" -o "$O" & PIDS="$PIDS $!"
 done
 for p in $PIDS; do wait $p || { echo "compile failed"; exit 1; }; done
 
 echo "== 4. link (${ASYNC:-asyncify})"
 if [ "$ASYNC" = "jspi" ]; then ASYNC_FLAGS="-sJSPI"; else ASYNC_FLAGS="-sASYNCIFY -sASYNCIFY_STACK_SIZE=262144"; fi
-em++ $OPT "$GEN/mh.o" "$GEN/bbrt.o" "$GEN/mh_glue.o" "$GEN/web_main.o" "$GEN"/net*.o -o "$OUT/index.html" \
+em++ $OPT "${OBJS[@]}" -o "$OUT/index.html" \
   --shell-file "$HERE/web/shell.html" $DATA_FLAGS \
   $ASYNC_FLAGS -sSTACK_SIZE=2097152 \
   -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=134217728 \
@@ -67,6 +68,8 @@ for ext in js wasm data; do
   mv "$OUT/index.$ext" "$OUT/multihero.$ext"
 done
 sed -i 's/index\.js/multihero.js/g; s/index\.wasm/multihero.wasm/g; s/index\.data/multihero.data/g' "$OUT/index.html" "$OUT/multihero.js"
+# the loader mentions the output folder: do not publish the path of this computer
+sed -i "s|$OUT/|/build/web/|g" "$OUT/multihero.js"
 cp "$HERE/web/icon.png" "$OUT/icon.png"
 cp "$HERE/web/play_web.bat" "$OUT/"
 

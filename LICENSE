@@ -22,6 +22,7 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 Scope: this license covers the porting code written for this project:
-tools/, runtime/, web/, scripts/, build_web.sh, .github/ and docs/.
+tools/, runtime/, web/, scripts/, config/, port_assets/, src/online.bb,
+src/port.bb, src/bayu.bb, src/jutsu.bb, build_web.sh, .github/ and docs/.
 It does NOT cover the original MultiHero game source in src/ or the game data
 (graphics, sounds, maps). See NOTICE.md.

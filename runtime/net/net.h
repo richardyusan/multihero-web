@@ -8,7 +8,7 @@
 // Backends shipped:
 //   NetDemo   (net_demo.cpp)  - offline simulation with fake rooms and bots, for UI testing
 //   NetRelay  (net_relay.cpp) - TCP client for server/lobby_server.py (e.g. an Oracle Cloud free VPS)
-//   NetEos    (net_eos.cpp)   - Epic Online Services (Lobby + P2P) skeleton, needs the EOS SDK
+//   NetWorker (net_worker.cpp) - rooms of the Cloudflare Worker (https://github.com/richardyusan/multihero-server)
 #pragma once
 #include <cstdint>
 #include <cstdlib>
@@ -45,7 +45,9 @@ struct NetMember {
   bool me = false;
   bool bot = false;        // simulated player (demo backend): played by the CPU in a match
   int ping = -1;
-  int hero = 0;            // chosen character (1..10), 0 = not chosen / not supported
+  int hero = 0;            // chosen character, 0 = not chosen / not supported
+  int ext = 0;             // fighters above 10 this version knows: 1 = 1.9 / 1.10, 2 = with the jutsu of 1.11,
+                           // 3 = with the rising attacks of 1.11.2, 4 = with the throws and down + special of 1.11.3
 };
 
 struct NetConfig {
@@ -86,11 +88,24 @@ class NetBackend {
   virtual void setReady(bool ready) = 0;
   virtual void startMatch() = 0;                           // host only
   virtual void sendGame(const std::string &data) = 0;      // to everybody else in the room
+  // send what sendGame() collected now (backends that send at once: nothing to do). urgent = the
+  // others cannot guess it. false = not possible yet (packet limit), it goes out later
+  virtual bool flushGame(bool urgent) { (void)urgent; return true; }
   // optional: character choice (member attribute) and stage choice (host, room attribute)
   virtual bool supportsHeroes() const { return false; }
+  virtual bool supportsExtended() const { return false; }   // tells the others about fighters above 10
   virtual void setHero(int hero) { myHero = hero; for (auto &m : members) if (m.me) m.hero = hero; }
   virtual void setMap(int map) { matchMap = map; }
   virtual void setLives(int lives) { matchLives = lives; }
+  // optional: several servers to choose from (Cloudflare Worker backend), index 0..n-1
+  virtual int serverCount() const { return 0; }
+  virtual std::string serverName(int) const { return std::string(); }
+  virtual int serverPing(int) const { return -1; }
+  virtual int serverOnline(int) const { return -1; }
+  virtual int currentServer() const { return 0; }
+  virtual void chooseServer(int) {}
+  // playerName was changed (Net SetName)
+  virtual void nameChanged() { for (auto &m : members) if (m.me) m.name = playerName; }
 
   // ---- shared state, read by the Net* functions
   NetConfig cfg;

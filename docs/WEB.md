@@ -23,13 +23,13 @@ The result is in `build/web/`:
 
 | File | Size | What |
 |---|---|---|
-| `index.html` | 9 KB | page, input, audio, saving |
-| `multihero.js` | 430 KB | Emscripten loader (incl. LZ4 decompressor) |
-| `multihero.wasm` | 1.5 MB | the game |
+| `index.html` | 13 KB | page, input, audio, saving |
+| `multihero.js` | 470 KB | Emscripten loader (incl. LZ4 decompressor) |
+| `multihero.wasm` | 2 MB | the game |
 | `multihero.data` | 11 MB | gfx, sounds, maps (LZ4-compressed, 25 MB unpacked) |
 | `icon.png` | | favicon |
 
-The build takes about 1½ minutes. Options: `ASYNC=jspi` (faster build and code, but Chrome/Edge
+The build takes about 2½ minutes. Options: `ASYNC=jspi` (faster build and code, but Chrome/Edge
 137+ only), `DEBUG=1`, `CODE_ONLY=1` (no game data), `PAGES=1` (also copy the playable files into `docs/` for GitHub Pages).
 
 ## Play
@@ -90,4 +90,5 @@ The ⛶ button at the top switches full screen, 🔊 mutes.
 ## Tested
 
 Headless Chromium: title menu, character select, stage select, a stage with keyboard movement,
-mouse menus, phone-sized touch layout, 54 fps. Not yet tested by hand in Firefox / Safari / on a phone.
+mouse menus, touch layouts of a phone, a 16:10 and a 4:3 tablet, online matches with the Windows and Linux builds
+(rollback, 54 fps). Not yet tested by hand in Firefox / Safari / on a phone.

@@ -11,7 +11,7 @@
 //   server -> client: {t:welcome,id,slot,host,players[]} {t:join,id,slot} {t:leave,id,slot}
 //                     {t:host,id} {t:start,seed,players[]} {t:msg,from,slot,d} and "pong"
 //   client -> server: {t:ready} (only when the match really starts) and "ping"
-//   relayed (d):      {k:hi,n,h,r,p}  name, hero, ready (lobby), ping   - everybody, on change
+//   relayed (d):      {k:hi,n,h,r,p,x}  name, hero, ready (lobby), ping, x:1 = knows the fighters above 10 (1.9+)
 //                     {k:room,m,l}    stage, lives                       - host
 //                     {k:go,m,l}      host pressed START: send fin + {t:ready}
 //                     {k:fin,h}       my final character, sent just before {t:ready}
@@ -19,8 +19,9 @@
 //
 // Limits of the server (src/index.js): 30 messages/s per player (burst 40), 512 characters
 // per message; anything over the limit is dropped silently. The lockstep code sends one input
-// message per frame (54/s), so game messages are queued and sent together every 40 ms through
-// a token bucket that stays under the limit.
+// message per frame (54/s), so game messages are queued and sent together. net.cpp says when:
+// at once when a button changed (the others cannot guess that), otherwise two or three frames
+// at a time. A token bucket keeps the total under the limit.
 //
 // Servers: the Worker places every room in a region chosen by the first letter of its code
 // (multihero-server/src/regions.js): S = Server 1 Asia Tenggara, N = Server 2 Asia Timur,
@@ -42,18 +43,15 @@
 // "Online" = players in the public rooms (private rooms cannot be counted).
 #include "net.h"
 
-#ifndef __EMSCRIPTEN__
-NetBackend *net_create_worker() { return nullptr; }
-#else
-
 #include "../bbrt.h"
 #include "../platform.h"
-#include <emscripten.h>
 #include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <random>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
 EM_JS_DEPS(mhnet, "$stringToUTF8,$lengthBytesUTF8");
 
 // ------------------------------------------------------------------ JS side
@@ -90,7 +88,7 @@ EM_JS(void, js_ws_open, (const char *url), {
       if (d.k === 'g' && Array.isArray(d.a)) {
         for (var i = 0; i < d.a.length; i++) N.q.push('G\t' + f + '\t' + clean(d.a[i]));
       }
-      else if (d.k === 'hi') N.q.push(['I', f, clean(d.n).slice(0, 16), d.h | 0, d.r ? 1 : 0, d.p | 0].join('\t'));
+      else if (d.k === 'hi') N.q.push(['I', f, clean(d.n).slice(0, 16), d.h | 0, d.r ? 1 : 0, d.p | 0, d.x | 0].join('\t'));
       else if (d.k === 'room') N.q.push(['R', f, d.m | 0, d.l | 0].join('\t'));
       else if (d.k === 'go') N.q.push(['X', f, d.m | 0, d.l | 0].join('\t'));
       else if (d.k === 'fin') N.q.push(['F', f, d.h | 0].join('\t'));
@@ -205,12 +203,17 @@ EM_JS(void, js_probe, (const char *url, const char *code, int waitMs), {
   };
 });
 
+bool net_worker_ask_code() { return false; }   // the page asks for the code itself
+#else
+#include "net_worker_native.inc"   // the same helpers for Android / Windows / Linux (ws_client.cpp)
+#endif
+
 namespace {
 
 const char *CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // no 0/O, 1/I/L
-const int64_t SEND_EVERY_MS = 40;      // batch game messages: 25 packets/s at most
-const double TOKENS_PER_MS = 25.0 / 1000.0;
-const double TOKENS_MAX = 20;
+const int64_t SEND_EVERY_MS = 60;      // net.cpp decides when to send (flushGame); this is for leftovers
+const double TOKENS_PER_MS = 28.0 / 1000.0;   // server: 30/s, burst 40
+const double TOKENS_MAX = 30;
 const size_t PACKET_MAX = 480;         // server limit is 512 characters
 const int64_t START_TIMEOUT_MS = 12000;
 struct ServerInfo { char letter; const char *shortName; const char *longName; };
@@ -276,6 +279,7 @@ class NetWorker : public NetBackend {
     return s >= 0 ? SERVERS[s].shortName : "private server";
   }
   bool supportsHeroes() const override { return true; }
+  bool supportsExtended() const override { return true; }
 
   void connect() override {
     std::string base = cfg.get("server");
@@ -400,6 +404,7 @@ class NetWorker : public NetBackend {
     if (id == "?") { js_net_ask_code(); return; }
     std::string c = clean_code(id);
     if (!c.empty()) open(c);
+    else lastError = "a room code has 4-8 letters or digits";
   }
 
   void leaveRoom() override {
@@ -428,6 +433,14 @@ class NetWorker : public NetBackend {
     if (sock_ && inRoom()) queue_.push_back(d);
   }
 
+  bool flushGame(bool urgent) override {
+    if (queue_.empty() || !sock_) return true;
+    refill(net_now_ms());
+    if (tokens_ < (urgent ? 1 : 4)) return false;     // keep a few for button changes
+    flushQueue();
+    return true;
+  }
+
   void setHero(int hero) override {
     NetBackend::setHero(hero);
     g_last_hero = hero;
@@ -440,6 +453,25 @@ class NetWorker : public NetBackend {
   void setLives(int lives) override {
     matchLives = lives;
     sendRoom();
+  }
+  // server choice in the game (native builds; the web page has its own picker)
+  int serverCount() const override { return regions_ == 1 ? SERVER_N : regions_ == 0 ? 1 : 0; }
+  std::string serverName(int i) const override {
+    if (regions_ != 1) return "Server 1";
+    return i >= 0 && i < SERVER_N ? SERVERS[i].longName : "";
+  }
+  int serverPing(int i) const override { return i >= 0 && i < SERVER_N ? srvPing_[i] : -1; }
+  int serverOnline(int i) const override {
+    if (i < 0 || i >= servers()) return -1;
+    int on = -1;
+    for (int k = 0; k < PUB_N; k++) if (pub_[i][k].players >= 0) on = (on < 0 ? 0 : on) + pub_[i][k].players;
+    return on;
+  }
+  int currentServer() const override { return cur_; }
+  void chooseServer(int i) override { if (state == NET_ONLINE) setServer(i); }
+  void nameChanged() override {
+    NetBackend::nameChanged();
+    if (sock_ && inRoom()) sendHello();
   }
 
  private:
@@ -817,6 +849,7 @@ class NetWorker : public NetBackend {
           m->hero = I(3);
           m->ready = I(4) != 0;
           m->ping = pathPing(I(5));
+          m->ext = I(6);
         }
       }
     } else if (k == "R") {                        // stage / lives from the host
@@ -891,7 +924,7 @@ class NetWorker : public NetBackend {
     const NetMember *m = me();
     bool r = m && m->ready;
     sendNow("{\"k\":\"hi\",\"n\":" + json_str(playerName) + ",\"h\":" + std::to_string(myHero) +
-            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + "}");
+            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + ",\"x\":4}");
     nextHello_ = net_now_ms() + 3000;
   }
   void sendRoom() {
@@ -912,7 +945,10 @@ class NetWorker : public NetBackend {
   void flush(int64_t now) {
     if (queue_.empty() || !sock_ || now - lastFlush_ < SEND_EVERY_MS) return;
     refill(now);
-    lastFlush_ = now;
+    flushQueue();
+  }
+  void flushQueue() {
+    lastFlush_ = net_now_ms();
     size_t i = 0;
     while (i < queue_.size() && tokens_ >= 1) {
       std::string p = "{\"k\":\"g\",\"a\":[";
@@ -936,4 +972,3 @@ class NetWorker : public NetBackend {
 }  // namespace
 
 NetBackend *net_create_worker() { return new NetWorker(); }
-#endif

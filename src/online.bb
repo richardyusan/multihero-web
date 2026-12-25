@@ -3,11 +3,17 @@
 ;
 ; Shown when menuOption = 6. All network work is done by the Net* functions
 ; (runtime/decls/net.decls, implemented in runtime/net/). Which service is used
-; (offline demo, own VPS relay server, Epic Online Services P2P) is chosen in
+; (online servers, own VPS relay server, offline demo) is chosen in
 ; online.cfg, so this file does not need to change when a backend is added.
 ;
-; Button ids used here: 1-3 bottom row, 4 back, 5 retry, 6 stage, 7 lives, 10-15 room rows,
-; 20 my character, 30-39 character picker, 40 close picker.
+; Button ids used here: 1-3 bottom row, 4 back, 5 retry, 6 stage, 7 lives, 8 server,
+; 10-15 room rows, 20 my character, 21 name,
+; 30-39 character picker, 40 close picker, 50-66 stage picker, 67-71 server picker,
+; 72-110 keypad (room code / name).
+;
+; Lobbies: MULTIPLAYER ONLINE opens the rooms of the online servers (Cloudflare Worker, the same
+; rooms as the web version, "worker" backend). The web version has a bar above the game
+; for server, room code and name (NetNativeUi() = 0), the other builds draw buttons here.
 ;
 ; Real-time play (np* functions at the end of this file): when the host presses START every
 ; phone loads the same stage with the same characters and random seed, then only the buttons
@@ -36,12 +42,16 @@ Global npMsg$		;message for the lobby after the match
 Global npLastSync	;MilliSecs() of the last frame that had everybody's input
 Dim npActive(4)		;1 = a person still plays this slot (we wait for their input)
 Dim olHeroName$(10)
-Dim olHeroPic(10)	;standing sprite of each fighter (loaded when the lobby opens)
+Dim olHeroPic(60)	;standing sprite of each fighter (loaded when the lobby opens)
 Global olPicker		;1 while the character picker is open
 Global olStagePicker	;1 while the stage picker is open
 Dim olMapPic(15)	;stage thumbnails (100x75) and small versions (40x30) for the room
 Dim olMapMini(15)
 Global npNoticeText$, npNoticeTime	;banner during an online match ("x left the room")
+Global olSrvPicker	;1 while the server picker is open
+Global olKeyMode	;keypad open: 1 = room code, 2 = player name
+Global olKeyText$	;what was typed on the keypad
+Global olKeys$ = "abcdefghijklmnopqrstuvwxyz0123456789"
 olHeroName$(1)="ryu" : olHeroName$(2)="rash" : olHeroName$(3)="spider-man" : olHeroName$(4)="mario"
 olHeroName$(5)="mike" : olHeroName$(6)="gaiden" : olHeroName$(7)="batman" : olHeroName$(8)="predator"
 olHeroName$(9)="goku" : olHeroName$(10)="richter"
@@ -62,15 +72,17 @@ If olActive=0 Then
 			If olMapPic(i) <> 0 Then olMapMini(i)=PortResizeImage(olMapPic(i),40,30)
 		EndIf
 	Next
-	For i=1 To 10
-		If olHeroPic(i)=0 Then olHeroPic(i)=LoadImage("gfx\"+i+"\zwalk0.bmp")
+	For i=1 To characterAmount+portEnemyCount
+		g = portRoster(i)
+		If olHeroPic(g)=0 Then olHeroPic(g)=portThumb(g)
 	Next
 EndIf
 
 NetUpdate()
 PortScreen(2)	;hide the touch fighting controls, they would cover the lobby buttons
-buttonAmount = 70	;lobby buttons 1-7, rows 10-15, my character 20, fighter picker 30-40, stage picker 50-66
+buttonAmount = 150	;lobby buttons 1-9, rows 10-15, 20-21, pickers 40-71, keypad 72-110, fighters 121-150
 pointers
+If NetAskCode() Then olOpenKeys(1)	;"enter room code" in the room list (native builds)
 
 If NetMatchStarted() Then
 	onlineStartMatch()
@@ -92,10 +104,15 @@ End Function
 
 ;----------- ESC / back -------------------------------------------------------
 Function onlineBack()
+If olKeyMode Or olSrvPicker Then
+	olKeyMode=0 : olSrvPicker=0
+	Return
+EndIf
 If NetInRoom() Then
 	NetLeaveRoom()
 Else
 	NetShutdown()
+	NetChoose("")	;next time MULTIPLAYER ONLINE opens the online servers again
 	olActive=0
 	menuOption=2
 EndIf
@@ -118,9 +135,7 @@ For i=1 To 4
 Next
 For i=1 To npPlayers
 	zon(i)=1 : ButSeq(59+i)=1
-	h = NetMemberHero(i)
-	If h < 1 Or h > 10 Then h = 1 + ((i-1) Mod 10)
-	curGuy(i) = h
+	curGuy(i) = olHeroOf(i)
 Next
 zzamount=4
 vsMode=1 : gameMode=1 : flagAmount=0 : gameLives=NetMatchLives() : teamAttack=0 : noItems=0 : ifiniteLives=0
@@ -142,7 +157,7 @@ For n=1 To 30
 		zImune(n,k)=0 : zImuneSeq(n,k)=0 : zImuneTime(n,k)=0 : zImuneTo(n,k)=0
 	Next
 Next
-npDelay = NetPlayDelay()
+npDelay = NetPlayDelay()	;lockstep value, rollback takes over when everybody supports it
 npSlot = NetPlayBegin(npDelay)
 For i=1 To npPlayers
 	npActive(i) = NetPlayHuman(i)
@@ -152,19 +167,27 @@ npLastSync = MilliSecs()
 End Function
 
 ;----------- once per frame, inside Getinput -------------------------------------
-; My buttons were read into player 1's keys (touch / keyboard / pad of this phone). They are
-; sent for frame npFrame+npDelay; then every human slot gets the buttons sent for npFrame.
+; Reads my buttons (NetPlayLocal sends them for a frame a little later); then every human slot
+; gets the buttons for npFrame: the real ones, or a guess that is corrected later (rollback).
+; While old frames are simulated again (NetRollBusy) nothing is read or waited for.
 Function npSync()
 If npLeaving Or npLost Then Return
 If NetPlayKicked() Then
 	npLost=1 : npMsg$ = "connection too slow - you left the match" : gameDone=1 : Return
 EndIf
-mask = npPack(1)
-If npQuitAsk = -1 Then mask = mask Or 16384 : npLeaving = 1
-NetPlaySend(npFrame+npDelay, mask)
-If npLeaving Then gameDone = 1 : Return
+If NetRollBusy()=0 Then
+	mask = npReadLocal()
+	If npQuitAsk = -1 Then mask = mask Or 16384 : npLeaving = 1
+	NetPlayLocal(npFrame, mask)
+	If npLeaving Then gameDone = 1 : Return
+EndIf
 
-If NetPlayReady(npFrame)=0 Then
+If NetRollBusy() Then
+	r=1
+Else
+	r=NetPlayReady(npFrame)
+EndIf
+If r=0 Then
 	t0 = MilliSecs()
 	Repeat
 		w = MilliSecs()-t0
@@ -177,7 +200,7 @@ If NetPlayReady(npFrame)=0 Then
 			gameDone = 1
 			Return
 		EndIf
-		Delay 2
+		Delay 1
 	Until NetPlayReady(npFrame)
 EndIf
 npLastSync = MilliSecs()
@@ -200,6 +223,17 @@ For s=1 To npPlayers
 Next
 If npFrame Mod 54 = 0 Then NetPlayCheck(npFrame, npChecksum())
 npFrame = npFrame+1
+End Function
+
+;my own buttons (always player 1 of this phone), also when the CPU plays slot 1 meanwhile
+Function npReadLocal()
+If NoUserInput Then Return 0
+ai = npPack(1)
+npUnpack(1,0)
+readKeys(1)
+m = npPack(1)
+npUnpack(1,ai)
+Return m
 End Function
 
 Function npPack(n)
@@ -294,6 +328,10 @@ For s=1 To npPlayers
 		EndIf
 	EndIf
 Next
+ms = NetPlayInputMs()	;how long my own buttons are held back
+Color 0,0,0 : Rect 4,458,92,20,1
+If ms < 60 Then Color 60,210,90 Else Color 230,200,60
+Text 8,460,"input "+ms+"ms"
 If npNoticeText$ <> "" And MilliSecs()-npNoticeTime < 4000 Then
 	t$ = npNoticeText$
 	Color 0,0,0 : Rect 316-Len(t$)*4,62,Len(t$)*8+8,20,1
@@ -348,8 +386,13 @@ End Function
 Function olListScreen()
 
 status$ = NetStatus$()
+popup = olKeyMode Or olSrvPicker
+If popup Then olPopupClicks()
 
 ;--- clicks (button rectangles are from the previous frame)
+If popup=0 Then
+If clickedBut(8) Then olSrvPicker=1 : If gamesound Then PlaySound clickSnd
+If clickedBut(21) Then olOpenKeys(2) : If gamesound Then PlaySound clickSnd
 For b=10 To 15
 	If clickedBut(b) Then
 		r = b-9
@@ -385,6 +428,7 @@ EndIf
 If clickedBut(5) Then
 	NetShutdown() : NetInit() : olSetInfo("retrying...")
 EndIf
+EndIf
 If olSel > NetRoomCount() Then olSel = 0
 
 ;--- header
@@ -401,6 +445,8 @@ olSmall(440,151,"PLAYERS",150,155,190)
 olSmall(528,151,"PING",150,155,190)
 
 For b=10 To 15 : butOn(b)=0 : Next
+butOn(5)=0 : butOn(8)=0 : butOn(9)=0 : butOn(21)=0
+For b=67 To 110 : butOn(b)=0 : Next
 
 If status$="connecting" Then
 	fontType=1
@@ -448,9 +494,180 @@ If on And olSel > 0 Then joinOk = NetRoomOpen(olSel)
 olButton(3,438,354,172,32,"join room",joinOk)
 olButton(4,30,424,110,30,"back",1)
 
-olSmall(610-Len("You: "+NetPlayerName$())*8,431,"You: "+NetPlayerName$(),200,200,215)
+If NetNativeUi() Then
+	;server of the lobby and player name
+	If NetKind$()="worker" Then
+		cs = NetServerCurrent()
+		If cs > 0 Then sv$ = Lower(NetServerName$(cs)) Else sv$ = "servers..."
+		olButtonS(8,150,424,250,30,olCut$(sv$,30),cs > 0 And status$="online")
+	EndIf
+	olButtonS(21,410,424,200,30,"name: "+olCut$(NetPlayerName$(),17),1)
+Else
+	olSmall(610-Len("You: "+NetPlayerName$())*8,431,"You: "+NetPlayerName$(),200,200,215)
+EndIf
 olShowInfo()
 
+If popup Then
+	;only the open window reacts
+	For b=1 To 21 : butOn(b)=0 : Next
+	If olSrvPicker Then olSrvGrid() Else olKeypad()
+EndIf
+
+End Function
+
+;----------- server picker / keypad (native builds) ----------------------------
+Function olPopupClicks()
+If olSrvPicker Then
+	For b=67 To 70
+		If clickedBut(b) Then
+			NetSetServer(b-66) : olSrvPicker=0 : olSel=0
+			If gamesound Then PlaySound ddhitsnd
+		EndIf
+	Next
+	If clickedBut(71) Then olSrvPicker=0 : If gamesound Then PlaySound clickSnd
+EndIf
+If olKeyMode Then
+	done = 0
+	k = GetKey()	;typing on a keyboard works too
+	While k > 0
+		c$ = Lower(Chr(k))
+		If k = 8 Then
+			olKeyDel()
+		ElseIf k = 13 Then
+			done = 1
+		ElseIf Instr(olKeys$,c$) > 0 Then
+			olKeyAdd(c$)
+		EndIf
+		k = GetKey()
+	Wend
+	For b=72 To 107
+		If clickedBut(b) Then
+			olKeyAdd(Mid$(olKeys$,b-71,1))
+			If gamesound Then PlaySound clickSnd
+		EndIf
+	Next
+	If clickedBut(108) Then olKeyDel() : If gamesound Then PlaySound clickSnd
+	If clickedBut(109) Or done Then olKeyOk()
+	If clickedBut(110) Then olKeyMode=0 : If gamesound Then PlaySound clickSnd
+EndIf
+End Function
+
+Function olOpenKeys(mode)
+olKeyMode = mode : olSrvPicker = 0
+olKeyText$ = ""
+If mode = 2 Then
+	n$ = Lower(NetPlayerName$())
+	For i=1 To Len(n$)
+		If Instr(olKeys$,Mid$(n$,i,1)) > 0 And Len(olKeyText$) < 12 Then olKeyText$ = olKeyText$ + Mid$(n$,i,1)
+	Next
+EndIf
+While GetKey() : Wend	;forget keys pressed before
+End Function
+
+Function olKeyMax()
+If olKeyMode = 1 Then Return 8
+Return 12
+End Function
+
+Function olKeyAdd(c$)
+If Len(olKeyText$) < olKeyMax() Then olKeyText$ = olKeyText$ + c$
+End Function
+
+Function olKeyDel()
+If Len(olKeyText$) > 0 Then olKeyText$ = Left$(olKeyText$,Len(olKeyText$)-1)
+End Function
+
+Function olKeyOk()
+If olKeyMode = 1 Then
+	If Len(olKeyText$) < 4 Then
+		olSetInfo("a room code has 4-8 letters or digits")
+		Return
+	EndIf
+	NetJoinCode(Upper(olKeyText$))
+	olSetInfo("joining room "+olKeyText$+"...")
+	If gamesound Then PlaySound ddhitsnd
+ElseIf olKeyMode = 2 Then
+	If Len(olKeyText$) = 0 Then Return
+	NetSetName(olKeyText$)
+	olSetInfo("hello "+olKeyText$+"!")
+	If gamesound Then PlaySound ddhitsnd
+EndIf
+olKeyMode = 0
+End Function
+
+;4 servers with ping and players online, buttons 67-70, close = 71
+Function olSrvGrid()
+Color 0,0,0 : Rect 90,110,460,300,1
+olPanel(90,110,460,300,18,18,34)
+fontType=1
+pri priW("choose a server"),118,"choose a server"
+n = NetServerCount() : If n > 4 Then n = 4
+cur = NetServerCurrent()
+For i=1 To n
+	b = 66+i
+	x = 106 : y = 150+(i-1)*50
+	xBut(b)=x : yBut(b)=y : wBut(b)=428 : hBut(b)=44 : butOn(b)=1
+	If i = cur Then
+		Color 52,62,140 : Rect x,y,428,44,1
+		Color 255,200,60 : Rect x,y,428,44,0
+	ElseIf olHover(b) Then
+		Color 40,42,80 : Rect x,y,428,44,1
+		Color 130,150,255 : Rect x,y,428,44,0
+	Else
+		Color 28,30,48 : Rect x,y,428,44,1
+		Color 70,72,100 : Rect x,y,428,44,0
+	EndIf
+	olSmall(x+12,y+5,NetServerName$(i),255,255,255)
+	o = NetServerOnline(i)
+	If o >= 0 Then os$ = o+" online" Else os$ = "checking..."
+	olSmall(x+12,y+23,os$,170,190,255)
+	olPing(x+340,y+16,NetServerPing(i))
+Next
+If n = 0 Then olSmallC(320,220,"checking the servers...",200,200,215)
+olButton(71,250,364,140,30,"close",1)
+End Function
+
+;keypad for a room code (1) or the player name (2): keys 72-107, delete 108, ok 109, cancel 110
+Function olKeypad()
+Color 0,0,0 : Rect 40,100,560,360,1
+olPanel(40,100,560,360,18,18,34)
+fontType=1
+If olKeyMode = 1 Then t$ = "enter room code" Else t$ = "your name"
+pri priW(t$),106,t$
+olPanel(170,140,300,34,8,8,16)
+If olKeyMode = 1 Then v$ = Upper(olKeyText$) Else v$ = olKeyText$
+If (MilliSecs()/400) Mod 2 Then v$ = v$ + "_" Else v$ = v$ + " "
+olSmallC(320,149,v$,255,255,255)
+For i=1 To 36
+	b = 71+i
+	x = 52 + ((i-1) Mod 9)*60
+	y = 186 + ((i-1)/9)*44
+	xBut(b)=x : yBut(b)=y : wBut(b)=56 : hBut(b)=40 : butOn(b)=1
+	If olHover(b) Then olPanel(x,y,56,40,72,72,135) Else olPanel(x,y,56,40,42,42,86)
+	c$ = Mid$(olKeys$,i,1)
+	If olKeyMode = 1 Then c$ = Upper(c$)
+	olSmallC(x+28,y+12,c$,255,255,255)
+Next
+olButton(108,52,368,170,32,"delete",Len(olKeyText$) > 0)
+okOn = Len(olKeyText$) > 0
+If olKeyMode = 1 Then okOn = Len(olKeyText$) >= 4
+olButton(109,236,368,170,32,"ok",okOn)
+olButton(110,420,368,172,32,"cancel",1)
+If olKeyMode = 1 Then h$ = "4-8 letters or digits - the code is shown in the room" Else h$ = "up to 12 letters or digits"
+olSmallC(320,414,h$,170,190,255)
+End Function
+
+;button with small text (runtime font)
+Function olButtonS(b,x,y,w,h,txt$,enabled)
+xBut(b)=x : yBut(b)=y : wBut(b)=w : hBut(b)=h : butOn(b)=enabled
+If enabled Then
+	If olHover(b) Then olPanel(x,y,w,h,72,72,135) Else olPanel(x,y,w,h,42,42,86)
+	Color 255,200,60 : Rect x+3,y+h-4,w-6,2,1
+	olSmallC(x+w/2,y+(h-16)/2-1,txt$,255,255,255)
+Else
+	olPanel(x,y,w,h,24,24,32)
+	olSmallC(x+w/2,y+(h-16)/2-1,txt$,120,120,135)
+EndIf
 End Function
 
 ;----------- inside a room ----------------------------------------------------
@@ -476,9 +693,9 @@ EndIf
 
 ;--- character picker (opened from the button next to my name)
 If olPicker Then
-	For b=30 To 39
+	For b=121 To 120+portRosterCount()
 		If clickedBut(b) Then
-			NetSetHero(b-29) : olPicker = 0
+			NetSetHero(portRoster(b-120)) : olPicker = 0
 			If gamesound Then PlaySound ddhitsnd
 		EndIf
 	Next
@@ -522,8 +739,8 @@ t$ = olCut$(olText$(NetRoomTitle$()),22)
 pri priW(t$),98,t$
 olInfoBar()
 
-For b=1 To 7 : butOn(b)=0 : Next
-For b=10 To 66 : butOn(b)=0 : Next
+For b=1 To 9 : butOn(b)=0 : Next
+For b=10 To 150 : butOn(b)=0 : Next
 
 ;--- players panel
 olPanel(30,148,580,194,16,16,28)
@@ -547,9 +764,9 @@ For s=1 To 4
 			If olHover(20) Then Color 72,72,135 Else Color 42,42,86
 			Rect 150,y+22,150,16,1
 			Color 255,200,60 : Rect 150,y+37,150,1,1
-			olSmall(154,y+22,olHeroName$(h)+"  [change]",255,255,255)
+			olSmall(154,y+22,portGuyName$(h)+"  [change]",255,255,255)
 		Else
-			olSmall(154,y+22,olHeroName$(h),170,190,255)
+			olSmall(154,y+22,portGuyName$(h),170,190,255)
 		EndIf
 		tx = 330
 		If NetMemberIsHost(s) Then olBadge(tx,y+12,48,16,170,120,20,"HOST") : tx = tx + 54
@@ -665,40 +882,55 @@ olButton(66,250,442,140,26,"close",1)
 End Function
 
 ;character of member s (default by slot when the backend has no character choice)
+;Fighters above 10 (bayu and the enemies) need version 1.11.3 on every phone of the room: if somebody
+;has an older version or the old web page, all phones fall back to the same default fighter.
 Function olHeroOf(s)
 h = NetMemberHero(s)
-If NetHeroSupported()=0 Or h < 1 Or h > 10 Then h = 1 + ((s-1) Mod 10)
+ok = 0
+If NetHeroSupported() Then
+	If h => 1 And h =< 10 Then ok = 1
+	If h > 10 And NetAllExtended() Then ok = (h =< characterAmount) Or portIsEnemy(h)
+EndIf
+If ok = 0 Then h = 1 + ((s-1) Mod 10)
 Return h
 End Function
 
-;grid of the 10 fighters, buttons 30-39, close = 40
+;grid of the fighters (and enemies when switched on), buttons 121-150, close = 40
 Function olHeroPicker()
-Color 0,0,0 : Rect 30,96,580,300,1
-olPanel(30,96,580,300,18,18,34)
+Color 0,0,0 : Rect 30,96,580,340,1
+olPanel(30,96,580,340,18,18,34)
 fontType=1
 pri priW("choose your fighter"),104,"choose your fighter"
 mine = NetMyHero()
-For i=1 To 10
-	b = 29+i
-	x = 44 + ((i-1) Mod 5)*112
-	y = 132 + ((i-1)/5)*118
-	xBut(b)=x : yBut(b)=y : wBut(b)=104 : hBut(b)=110 : butOn(b)=1
-	If i = mine Then
-		Color 52,62,140 : Rect x,y,104,110,1
-		Color 255,200,60 : Rect x,y,104,110,0
-	ElseIf olHover(b) Then
-		Color 40,42,80 : Rect x,y,104,110,1
-		Color 130,150,255 : Rect x,y,104,110,0
+ext = NetAllExtended()
+For i=1 To portRosterCount()
+	g = portRoster(i)
+	b = 120+i
+	x = 37 + ((i-1) Mod 7)*81
+	y = 128 + ((i-1)/7)*67
+	can = (g < 11) Or ext
+	xBut(b)=x : yBut(b)=y : wBut(b)=80 : hBut(b)=65 : butOn(b)=can
+	If g = mine Then
+		Color 52,62,140 : Rect x,y,80,65,1
+		Color 255,200,60 : Rect x,y,80,65,0
+	ElseIf can And olHover(b) Then
+		Color 40,42,80 : Rect x,y,80,65,1
+		Color 130,150,255 : Rect x,y,80,65,0
 	Else
-		Color 28,30,48 : Rect x,y,104,110,1
-		Color 70,72,100 : Rect x,y,104,110,0
+		Color 28,30,48 : Rect x,y,80,65,1
+		Color 70,72,100 : Rect x,y,80,65,0
 	EndIf
-	If olHeroPic(i) <> 0 Then
-		DrawImage olHeroPic(i),x+52-ImageWidth(olHeroPic(i))/2,y+86-ImageHeight(olHeroPic(i))
+	If can Then
+		DrawImage olHeroPic(g),x+40-ImageWidth(olHeroPic(g))/2,y+52-ImageHeight(olHeroPic(g))
+		Color 18,18,34 : Rect x+1,y+49,78,15,1
+		olSmallC(x+40,y+48,portGuyName$(g),255,255,255)
+	Else
+		olSmallC(x+40,y+9,"needs",130,130,145)
+		olSmallC(x+40,y+25,"1.11.3",130,130,145)
+		olSmallC(x+40,y+48,portGuyName$(g),130,130,145)
 	EndIf
-	olSmallC(x+52,y+90,olHeroName$(i),255,255,255)
 Next
-olButton(40,250,360,140,28,"close",1)
+olButton(40,250,402,140,28,"close",1)
 End Function
 
 ;----------- widgets ----------------------------------------------------------
