@@ -39,7 +39,7 @@ first player for good.
 3. Press **📋 Copy invite link** and send the link (`…/multihero-web/?room=KX4P7`) to your friends.
    Opening the link and then MULTIPLAYER ONLINE joins the room directly. Friends can also press
    **⌨ Join with code** (or the *enter room code* row) and type the code.
-4. In the room everybody can pick a character (**[change]** under the name; Bayu and the enemy fighters need 1.11.3
+4. In the room everybody can pick a character (**[change]** under the name; Bayu and the enemy fighters need 1.11.4
    or newer for everybody in the room); the host picks the stage and the number of lives. The room shows each player's ping and READY state.
 5. Everybody presses **READY**, then the host presses **START**. After a 3 second countdown the
    match starts on every screen at the same time.
@@ -76,7 +76,7 @@ browser A ──┐                                         ┌── browser B
   | CREATE ROOM | new random 5-character code, WebSocket `wss://<server>/room/<CODE>` |
   | room list | PUBLIC ROOM 1–3 of the shown server (codes `SPUB1`…`EPUB3`, probed, see below), "enter room code", recent rooms |
   | players online | sum of the players in the public rooms |
-  | names, characters, READY, ping | relayed message `{k:"hi"}` from every player; `x` = which fighters above 10 the version knows (4 = 1.11.3) |
+  | names, characters, READY, ping | relayed message `{k:"hi"}` from every player; `x` = which fighters above 10 the version knows (5 = 1.11.4) |
   | stage / lives | relayed `{k:"room"}` from the host |
   | START | host sends `{k:"go"}`, everybody answers `{k:"fin"}` + `{t:"ready"}`; the server sends `start` with the shared seed when all are ready |
   | match inputs / checksums | relayed `{k:"g",a:[…]}`, several messages per packet: `I` buttons, `C` checksum, `V` knows rollback, `T` clock, `L` / `R` a player left |
