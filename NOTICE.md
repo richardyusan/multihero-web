@@ -2,8 +2,8 @@
 
 | Part | Owner / terms |
 |---|---|
-| `tools/`, `runtime/`, `web/`, `scripts/`, `build_web.sh`, `.github/`, `docs/` | Web port – MIT License (see `LICENSE`) |
-| `src/*.bb` | Original MultiHero 0.96 source code by **mhman**, the creator of MultiHero, released as the "0.96 SHARED" source package. Included unchanged; it remains under its author's terms. |
+| `tools/`, `runtime/`, `web/`, `scripts/`, `config/`, `src/online.bb`, `src/port.bb`, `src/bayu.bb`, `src/jutsu.bb`, `port_assets/`, `build_web.sh`, `.github/`, `docs/` | Web port – MIT License (see `LICENSE`) |
+| `src/*.bb` (except `online.bb`, `port.bb`, `bayu.bb`, `jutsu.bb`) | Original MultiHero 0.96 source code by **mhman**, the creator of MultiHero, released as the "0.96 SHARED" source package. It remains under its author's terms. The port adds the lines marked `;[android port]` and moves for the enemy fighters in `mh.bb`, `mh2.bb`, `moves2.bb` and `menus.bb`. |
 | Game data (`gfx/`, `sounds/`, `Maps/`, `*.cfg`, `maps.dat`) | Not included as files. A packed copy is inside `docs/multihero.data`, only so the game can be played online (GitHub Pages). It remains the property of mhman and of the owners listed below. |
 
 ## Third-party characters

@@ -64,6 +64,7 @@ Blitz semantics that are reproduced on purpose:
 | `MH_MAXFRAMES` | stop after N frames |
 | `MH_FAST=1` | virtual clock: run as fast as possible |
 | `MH_ASPECT` | simulated screen aspect ratio (default 2.0) |
+| `MH_MM` | simulated screen height in millimetres, for the size of the touch buttons (default 66; 148 = 11 inch 16:10 tablet) |
 
 Script lines: `<frame> key <scancode> <1|0>`, `<frame> tap <x> <y>`,
 `<frame> touch <id> <x> <y> <0=down|1=move|2=up>`, `<frame> shot`, `<frame> quit`

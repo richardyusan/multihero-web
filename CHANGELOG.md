@@ -1,12 +1,28 @@
 # Changelog
 
-The web version now uses the same version number as the
-[Android port](https://github.com/richardyusan/multihero-android) (1.7.0).
+The web version uses the same version number as the
+[Android port](https://github.com/richardyusan/multihero-android).
 
-## Unreleased
+## 1.11.3 – 2026-12-25
+Synced with MultiHero Android 1.11.3 (from 1.7.1). Details of every step: changelog of the
+[Android port](https://github.com/richardyusan/multihero-android/blob/main/CHANGELOG.md).
+- **Rollback netcode**: your own buttons work after 0-5 frames instead of 3-12. The game guesses what the others do
+  until their input arrives and corrects itself. Used when everybody in the room has 1.10 or newer (browser, Android,
+  PC), otherwise the old lockstep. The match screen shows the delay of your own buttons ("input N ms").
+- **New fighter BAYU** and **12 playable enemies** (CHEATS or Options), with their own rising attack, down + special, throw
+  and jutsu. Online they need 1.11.3 for everybody in the room.
+- **Touch controls**: four big direction keys, two columns of buttons, measured in millimetres so they fit phones and
+  tablets and no longer cover the picture; on 4:3 tablets they are below it. New Options > button size.
+- **Credits** screen, better last boss (Venom), Thug and Shredder.
+- Fixed: a player in slot 1 who left an online match took the control away from the others.
+- Fixed: "needs 1.11.3" in the fighter picker ran over the tiles next to it.
+- The Epic Online Services code and settings (never used in the browser) are gone.
+- `build_web.sh`: links every file of `runtime/net/`, adds `port_assets/`, and no longer writes the path of the build
+  computer into `multihero.js`.
+- Tested: browser, Linux and Windows builds in one match, on the live server and with artificial delay (20-60 ms one way):
+  identical game state on all three; a player who drops out; and a match against the old web version 1.7.1.
 - Server picker: opening it keeps the shown server as your choice (no automatic switch to the lowest ping).
-- New screenshots: menu, character select, gameplay, phone, online lobby with the server picker, online room and
-  match (web vs an Android player).
+- New screenshots.
 
 ## 1.7.1 – 2026-11-04
 - Fixed: the system mouse cursor was shown over the game next to the game's own pointer (two cursors).

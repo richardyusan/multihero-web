@@ -43,9 +43,9 @@ Global choosemap,gameLives, map, map_,backg,title,curMap,sndStr$,loadOnce,Tn,str
 Global buttonAmount,gmStr$,gamestart,mapAmount,lastgamemode,butNA,butHum,butCPU, mapComplete, secretsFound,secretsAmount
 Global fontType=1, fontSpace=1, previousMap, screenShotN
 Dim NextMap(5)
-Dim butOn(100),xBut(100),yBut(100),wbut(100),hBut(100),clickedBut(100),lastBut(100)
-Dim clickedBy(100),butPic(100),butPic2(100),butText$(100),butSeq(100),tpic(100)
-Dim xPointer(10),yPointer(10),zName$(10),zThumbNail(10),mapTn(100)
+Dim butOn(200),xBut(200),yBut(200),wbut(200),hBut(200),clickedBut(200),lastBut(200)
+Dim clickedBy(200),butPic(120),butPic2(120),butText$(120),butSeq(120),tpic(120)
+Dim xPointer(10),yPointer(10),zName$(10),zThumbNail(60),mapTn(100)
 
 Dim tempN#(10), strinfo$(200), characterOpen(30)
 Dim zx#(30),zy#(30),zdi(30),zface(30),zoldx#(30),zoldy#(30),zWasOn(30),zon(30),prevZOn(30),CurGuy(30),lastZon(30),lastzAI(30)
@@ -186,8 +186,9 @@ Global gamePaused,b_joyhit,timePassed#, keypressed, keyschosen,pn,ifiniteLives,f
 Global endGame,gameTime,gameTime2,NoUserInput,tarN,areaAmount,dAreaAmount,objFrequency, alwaysSpawnObj
 Global rScrLimit=1400,lScrLimit=-760,uScrLimit=-50000,dScrLimit=540, yScrCameraBottomLimit
 Global rendert, renderFreq, maxObjAmount
-Global characterAmount=10	;Add character, 1=ryu, 2=rash ... change the value from 10 to 11, 11=your new character id
+Global characterAmount=11	;[android port] 11 = bayu (bayu.bb)  Add character, 1=ryu, 2=rash ... change the value from 10 to 11, 11=your new character id
 Global menuOption, duringGameMenu
+Global portWaited, superShown	;[android port]
 
 ;Paths For directories / mods
 Dim modFolder$(500), modName$(500)
@@ -334,12 +335,12 @@ Global flag2P=LoadImage(gfxdir$ + "flag2.bmp")
 Global controllerPic=LoadImage(gfxdir$ + "controller.bmp")
 Global keyboardPic=LoadImage(gfxdir$ + "keyboard.bmp")
 
-For n=1 To 40   ;load shots
+For n=1 To 42   ;load shots
 	shotImage(n)=LoadImage(gfxdir$ + "shot"+n+".bmp")	
 	shotImage_(n)=LoadImage(gfxdir$ + "shot"+n+"_.bmp")
 Next
 
-For n=1 To 50   ; load chunks
+For n=1 To 56   ; load chunks
 	For nn=1 To 8
 		ptPic(n,nn)=LoadImage( gfxdir$ + "pt"+n+"_a"+nn+ ".bmp" )
 		ptPic_(n,nn)=LoadImage( gfxdir$ + "pt"+n+"_a"+nn+"_.bmp" )
@@ -475,10 +476,13 @@ butCPU=LoadImage(gfxdir$ + "butCPU.bmp")
 
 Global objTypeN=19	;Amount of existing objects
 
+Dim objMate(200)	;[android port] fighter whose jutsu threw it (0 = none)
 Include "menus.bb"	;includes
 Include "mh2.bb"
 Include "moves1.bb"
 Include "moves2.bb"	
+Include "bayu.bb"	;[android port] new fighter (character 11)
+Include "jutsu.bb"	;[android port] super moves of the enemy fighters
 Include "online.bb"	;[android port] multiplayer online lobby
 Include "port.bb"	;[android port] touch / multi-pad input, adventure cheats
 
@@ -553,6 +557,7 @@ HidePointer
 For n=1 To characterAmount
 	butPic2(n)=LoadImage("gfx\" + n + "\zwalk0.bmp")
 Next
+portRosterInit()	;[android port] enemies as fighters (port.bb)
 
 music=LoadSound(soundsdir$ + "music10.wav")
 
@@ -1009,6 +1014,10 @@ If netPlay Then npBegin()	;[android port] online match: same seed and start stat
 ;------*-------*-------------------*--------*--------
 While Not gameDone=1
 
+;[android port] wait for the next frame here, before the buttons are read (it was after the
+;simulation: every press was shown one frame later than necessary)
+WaitTimer(frameTimer) : portWaited=1
+If netPlay Then NetRollTop(npFrame)	;[android port] online: may go back to an older frame
 Getinput
 flags
 For n= 1 To zzamount
@@ -1051,7 +1060,20 @@ For n=1 To zzamount
         If (zblow(n) =1 Or zblocked(n)) And zgrabbed(n)=0 And zon(n)=1 Then
 		;Add character, add another CASE call to your new function, will probably be 
 		;something like: CASE 11:DoGuyNameHere(n)
-		Select curguy(n)	
+		jg=curGuy(n)
+		If zblow(n)=1 And portIsEnemy(jg) Then	;[android port] jutsu, up/down + special and throw of the enemies: jutsu.bb
+			If zCurBlow(n)=14 Then jg=1000
+			If n < 5 And jg <> 51 And jg < 1000 Then
+				If zCurBlow(n)=5 Then jg=1001
+				If zCurBlow(n)=9 Then jg=1002
+				If zCurBlow(n)=15 And jg <> 44 Then jg=1003
+			EndIf
+		EndIf
+		Select jg
+			Case 1000:enemyJutsu(n)
+			Case 1001:enemyRise(n)
+			Case 1002:enemyDown(n)
+			Case 1003:enemyThrow(n)
 		
 			Case 1:doRyu(n)
 			Case 2:DoRash(n)
@@ -1063,6 +1085,7 @@ For n=1 To zzamount
 			Case 8:DoPredator(n)
 			Case 9:DoGoku(n)
 			Case 10:DoRitcher(n)
+			Case 11:DoBayu(n)	;[android port]
 			Case 30:DoPig(n)
 			Case 31:DoAlien(n)
 			Case 32:DoFootClan(n)
@@ -1383,7 +1406,8 @@ EndIf
 ;-----------------------------------------------------------------------
 .drawMouse
 .RenderOnly
-WaitTimer(frameTimer)
+If portWaited=0 Then WaitTimer(frameTimer)	;[android port] only while a super move is shown
+portWaited=0
 
 Cls
 
@@ -1569,7 +1593,8 @@ For n=1 To zzamount		;Draws big pictures of characters when performing super spe
 			Rect 0,y,640,10,1
 			y=y+10
 		Next	
-		DrawImage zPic(curGuy(n),20,1),zSuperX(n),zSuperY(n)
+		If zSuperDir(n)=4 And zpic_(curGuy(n),20,1) <> 0 Then DrawImage zpic_(curGuy(n),20,1),zSuperX(n),zSuperY(n) Else DrawImage zPic(curGuy(n),20,1),zSuperX(n),zSuperY(n)	;[android port] mirrored for the enemies
+		jutsuTitle(n)	;[android port]
 		
 	EndIf
 Next
@@ -1740,9 +1765,19 @@ duringGameMenu=0
 ClsColor colorR,colorG,colorB
 EndIf
 
+superShown=0
 For n=1 To zzamount
-	If zSupermove(n) And zon(n) Then Goto renderOnly
+	If zSupermove(n) And zon(n) Then superShown=1
 Next
+If superShown Then
+	If netPlay=0 Then Goto renderOnly
+	If NetRollFreeze(npFrame-1) Then Goto renderOnly	;[android port]
+EndIf
+
+;[android port] online: the match may only end when the buttons of all players are known
+If gameDone=1 And netPlay=1 And npLeaving=0 And npLost=0 Then
+	If NetRollEnd(npFrame) Then gameDone=0
+EndIf
 
 Wend	;******* ENDS MAIN LOOP + GAME RENDER LOOP **********
 
@@ -2344,49 +2379,8 @@ For k= 1 To zzamount
 Next
 
 For n= 1 To zzamount
-If Not zai(n) Then 
-Select zController(n)
-Case 0  
-	If KeyDown(upK(n)) Then upKey(n)=1:hitKey(n)=1
-	If KeyDown(downK(n)) Then downKey(n)=1:hitKey(n)=1
-	If KeyDown(leftK(n)) Then leftKey(n)=1:hitKey(n)=1
-	If KeyDown(rightK(n)) Then rightKey(n)=1:hitKey(n)=1
-	If KeyHit(leftK(n)) Then leftKeyhit(n)=1:hitKey(n)=1
-	If KeyHit(rightK(n)) Then rightKeyhit(n)=1:hitKey(n)=1
-	If KeyHit(specialK(n)) Then specialkey(n)=1:hitKey(n)=1
-	If KeyHit(shotK(n)) Then shotKey(n)=1:hitKey(n)=1
-	If KeyHit(jumpK(n)) Then jumpKey(n)=1 :hitKey(n)=1
-	If KeyDown(jumpK(n)) Then jumpKeyDown(n)=1:hitKey(n)=1
-	If KeyHit(grabK(n)) Then grabKey(n)=1:hitKey(n)=1
-	If KeyDown(blockK(n)) Then blockKey(n)=1:hitKey(n)=1
-	If shotkey(n)=1 And blockkey(n)=1 Then  grabKey(n)=1
-	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
-Case 1
-	If JoyYDir(controllerPort(n))=-1 Then upKey(n)=1:hitKey(n)=1
-	If JoyXDir(controllerPort(n))=-1 Then leftKey(n)=1:hitKey(n)=1
-	If JoyXDir(controllerPort(n))=1 Then rightKey(n)=1:hitKey(n)=1
-	
-	b_JoyHit = False
-	If JoyX(controllerPort(n)) < -.5 And b_JoyHit = False Then ; Hit Left
-	    leftKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
-	EndIf
-	If JoyX(controllerPort(n)) > .5 And b_JoyHit = False Then ; Hit Right
-	     rightKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
-	EndIf
-	If JoyX(controllerPort(n)) > -.1 And JoyX(controllerPort(n)) < .1 Then b_JoyHit = False ; Reset Flag
-	If JoyYDir(controllerPort(n))=1 Then downkey(n)=1:hitKey(n)=1
-	
-	If JoyHit(specialK(n),controllerPort(n)) Then specialkey(n)=1:hitKey(n)=1
-	If JoyHit(shotK(n),controllerPort(n)) Then shotKey(n)=1:hitKey(n)=1
-	If JoyHit(jumpK(n),controllerPort(n)) Then jumpKey(n)=1 :hitKey(n)=1
-	If JoyHit(grabK(n),controllerPort(n)) Then grabKey(n)=1 :hitKey(n)=1
-	If JoyDown(jumpK(n),controllerPort(n)) Then jumpKeyDown(n)=1 :hitKey(n)=1
-	If JoyDown(blockK(n),controllerPort(n)) Then blockKey(n)=1:hitKey(n)=1
-	If shotkey(n) And blockkey(n) Then grabKey(n)=1:hitKey(n)=1
-	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
-	
-End Select
-portActions(n)	;[android port] touch controls / this player's game pad
+If zai(n)=0 And netPlay=0 Then	;[android port] online: npReadLocal ("Not a And b" would mean Not (a And b))
+readKeys(n)
 EndIf
 Next
 
@@ -2561,6 +2555,51 @@ EndIf
 Next
 
 End Function
+;--------- keyboard / joystick / touch of player n (was part of Getinput) ---------
+Function readKeys(n)
+Select zController(n)
+Case 0  
+	If KeyDown(upK(n)) Then upKey(n)=1:hitKey(n)=1
+	If KeyDown(downK(n)) Then downKey(n)=1:hitKey(n)=1
+	If KeyDown(leftK(n)) Then leftKey(n)=1:hitKey(n)=1
+	If KeyDown(rightK(n)) Then rightKey(n)=1:hitKey(n)=1
+	If KeyHit(leftK(n)) Then leftKeyhit(n)=1:hitKey(n)=1
+	If KeyHit(rightK(n)) Then rightKeyhit(n)=1:hitKey(n)=1
+	If KeyHit(specialK(n)) Then specialkey(n)=1:hitKey(n)=1
+	If KeyHit(shotK(n)) Then shotKey(n)=1:hitKey(n)=1
+	If KeyHit(jumpK(n)) Then jumpKey(n)=1 :hitKey(n)=1
+	If KeyDown(jumpK(n)) Then jumpKeyDown(n)=1:hitKey(n)=1
+	If KeyHit(grabK(n)) Then grabKey(n)=1:hitKey(n)=1
+	If KeyDown(blockK(n)) Then blockKey(n)=1:hitKey(n)=1
+	If shotkey(n)=1 And blockkey(n)=1 Then  grabKey(n)=1
+	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
+Case 1
+	If JoyYDir(controllerPort(n))=-1 Then upKey(n)=1:hitKey(n)=1
+	If JoyXDir(controllerPort(n))=-1 Then leftKey(n)=1:hitKey(n)=1
+	If JoyXDir(controllerPort(n))=1 Then rightKey(n)=1:hitKey(n)=1
+	
+	b_JoyHit = False
+	If JoyX(controllerPort(n)) < -.5 And b_JoyHit = False Then ; Hit Left
+	    leftKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
+	EndIf
+	If JoyX(controllerPort(n)) > .5 And b_JoyHit = False Then ; Hit Right
+	     rightKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
+	EndIf
+	If JoyX(controllerPort(n)) > -.1 And JoyX(controllerPort(n)) < .1 Then b_JoyHit = False ; Reset Flag
+	If JoyYDir(controllerPort(n))=1 Then downkey(n)=1:hitKey(n)=1
+	
+	If JoyHit(specialK(n),controllerPort(n)) Then specialkey(n)=1:hitKey(n)=1
+	If JoyHit(shotK(n),controllerPort(n)) Then shotKey(n)=1:hitKey(n)=1
+	If JoyHit(jumpK(n),controllerPort(n)) Then jumpKey(n)=1 :hitKey(n)=1
+	If JoyHit(grabK(n),controllerPort(n)) Then grabKey(n)=1 :hitKey(n)=1
+	If JoyDown(jumpK(n),controllerPort(n)) Then jumpKeyDown(n)=1 :hitKey(n)=1
+	If JoyDown(blockK(n),controllerPort(n)) Then blockKey(n)=1:hitKey(n)=1
+	If shotkey(n) And blockkey(n) Then grabKey(n)=1:hitKey(n)=1
+	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
+	
+End Select
+portActions(n)	;[android port] touch controls / this player's game pad
+End Function
 ;--------- Return Next shot number -----------------------------------------------------------
 Function getShot()
 
@@ -2706,6 +2745,7 @@ Case 2
 					EndIf
 					If Not zBlock(nn) And shotSuper(n)=0 Then
 						zlife(nn)=zlife(nn)-shotdamage(n)
+						If shotType(n) < 61 Then jutsuGain(shotOwner(n),shotDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+shotDamage(n)
 						If zStone(nn)=0 Then
 							zFallDir(nn)=2
@@ -2827,6 +2867,7 @@ Case 4
 					EndIf
 					If Not zBlock(nn) And shotSuper(n)=0 Then
 						zlife(nn)=zlife(nn)-shotdamage(n)
+						If shotType(n) < 61 Then jutsuGain(shotOwner(n),shotDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+shotDamage(n)
 						If zStone(nn)=0 Then
 							zFallDir(nn)=4:zhit(nn)=1
@@ -3658,6 +3699,7 @@ Case 2
 							zBlowStillSeq(n)=zBlowStillSeq(n)
 						Else
 							zBlowStill(n)=1: zBlowStillSeq(n)=0
+							jutsuPause(n)	;[android port]
 						EndIf
 						zBlockLife(n)=zBlockLife(n)+10
 						If zblockLife(n) > zblockfull(n) Then zblockLife(n)=zblockfull(n)
@@ -3712,6 +3754,7 @@ Case 2
 							If zLife(nn) < 1 Then zScore(n)=zScore(n)+1
 							If gameSound =1 Then PlaySound zBlowSound(n)
 						EndIf
+						If jutsuAll(n) Then Goto tryz1	;[android port] hits everybody at once
 						Goto BlowDone
 				 	End If
 				Next
@@ -3749,6 +3792,7 @@ Case 4
 					zBlowStillSeq(n)=zBlowStillSeq(n)
 				Else
 					zBlowStill(n)=1: zBlowStillSeq(n)=0
+					jutsuPause(n)	;[android port]
 				EndIf
 				zBlockLife(n)=zBlockLife(n)+10
 				If zblockLife(n) > zblockfull(n) Then zblockLife(n)=zblockfull(n)
@@ -3803,6 +3847,7 @@ Case 4
 					If zLife(nn) < 1 Then zScore(n)=zScore(n)+1
 					If gameSound =1 Then PlaySound zBlowSound(n)
 				EndIf
+				If jutsuAll(n) Then Goto tryz2	;[android port]
 				Goto BlowDone
 			End If
 		Next
@@ -4135,7 +4180,7 @@ For nn=1 To shotAmount	;object x shot collision
 Next
 
 For nn=1 To objAmount	;object x object collision
-  If Not nn=n Then
+  If nn <> n And (objMate(n)=0 Or objMate(n) <> objMate(nn)) Then	;[android port] things of one jutsu do not hit each other
 	If obj(nn) And objHurt(nn) And objHurt(n) Then
 		If xobj(n) => xobj(nn)-objSide(nn) And xobj(n) =< xobj(nn)+objSide(nn) Then 
 		If (yObj(n) => yobj(nn)-objheight(nn) And yobj(n) <= yobj(nn)) Or (yobj(n)-objheight(n) => yobj(nn)-objheight(nn) And yobj(n)-objheight(n) <= yobj(nn)) Then
@@ -4243,6 +4288,7 @@ Case  2
 					EndIf
 					If Not zBlock(nn) Then
 						zlife(nn)=zlife(nn)-objdamage(n)
+						If objMate(n)=0 Then jutsuGain(objOwner(n),objDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+objDamage(n)
 	
 						If zStone(nn)=0 Then
@@ -4308,6 +4354,7 @@ Case 4
 					EndIf
 					If Not zBlock(nn) Then
 						zlife(nn)=zlife(nn)-objdamage(n)
+						If objMate(n)=0 Then jutsuGain(objOwner(n),objDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+objDamage(n)
 						If zstone(nn)=0 Then
 							zFallDir(nn)=4
@@ -5830,4 +5877,4 @@ If zBlowStill(n)=0 Then
 	zy(n)=zy(n)+speed
 EndIf	
 
-End Function
+End Function

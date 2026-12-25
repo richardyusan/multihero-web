@@ -32,7 +32,7 @@
 | **Online match** | **Phone (touch controls)** |
 | ![Online match](docs/screenshots/online_match.png) | ![Phone layout](docs/screenshots/phone.png) |
 
-The original Blitz3D / Blitz BASIC source is kept **unchanged**. A small transpiler turns it into C++,
+The game still runs from its original Blitz3D / Blitz BASIC source; additions of the port are marked. A small transpiler turns it into C++,
 a tiny 2D runtime replaces Blitz, and Emscripten compiles everything to **WebAssembly**. No game
 engine, no plugins: one HTML page, one `.wasm` file and the game data.
 
@@ -44,12 +44,16 @@ both share the same transpiler and runtime. What changed in each version: [CHANG
 - Runs in modern browsers on desktop and mobile (tested in Chromium); nothing to install.
 - Original speed: game logic at **54 fps** like the PC game, display capped at 60 fps.
 - **Keyboard** (uses your `keys.cfg`, Options → Controls works), **mouse** for the menus,
-  **gamepads** (Gamepad API) and **on-screen touch controls** on phones and tablets.
+  **gamepads** (Gamepad API) and **on-screen touch controls** that fit phones and tablets
+  (size: Options → button size).
 - Sound through Web Audio (24 channels, 44.1 kHz).
 - Settings (`game.cfg`, `keys.cfg`) are saved in the browser (IndexedDB).
+- **New fighters**: *Bayu*, an original pencak silat wind fighter, and 12 enemies you can play with **CHEATS → enemy
+  fighters** (or Options → use enemies), each with its own specials, throw and jutsu.
 - **Online multiplayer** for up to 4 players on **4 servers** (Asia Tenggara, Asia Timur, US, Eropa):
   public rooms with players, host and ping in the room list, **players online** count, private rooms with a code and an invite link, player names,
   character / stage / lives choice, ping and READY in the room (see [below](#online-multiplayer)).
+- **Rollback netcode**: your own buttons react at once on a good connection, within 0.1 s on a slow one.
 - Full-screen button; phones go full screen in landscape when you press Play.
 - About 2 MB of code + 11 MB of game data (LZ4-compressed, 25 MB unpacked).
 
@@ -86,8 +90,8 @@ Up to 4 players per room. Servers:
 All four are the same Cloudflare Worker; each room is created in its server's region, so invite
 links and codes always lead to the right server. Rooms are served by a Cloudflare Worker
 ([richardyusan/multihero-server](https://github.com/richardyusan/multihero-server)); every browser runs
-the game itself and only the players' buttons travel over the network (lockstep), so all players see
-the same fight. Details, protocol and limits: [docs/ONLINE.md](docs/ONLINE.md).
+the game itself and only the players' buttons travel over the network (rollback netcode), so all players see
+the same fight. Bayu and the enemy fighters can be picked when everybody in the room has 1.11.3 or newer. Details, protocol and limits: [docs/ONLINE.md](docs/ONLINE.md).
 
 ## Game data
 
@@ -118,7 +122,7 @@ cd multihero-web
 ./build_web.sh /path/to/MultiHero096       # on WSL, drive E: is /mnt/e/...
 ```
 
-The build takes about 1½ minutes and writes everything to `build/web/`:
+The build takes about 2½ minutes and writes everything to `build/web/`:
 
 ```
 build/web/
@@ -206,7 +210,7 @@ game data ──(tools/prep_assets.py)──────────────
   game continues.
 - **`web/shell.html`** – the page: canvas scaling (sharp pixels), keyboard/mouse/touch/gamepad,
   Web Audio, saving to IndexedDB, loading screen, online bar (room code, invite link, name).
-- **`runtime/net/`** – online play: lobby functions and lockstep netplay (`net.cpp`, shared with
+- **`runtime/net/`** – online play: lobby functions and netplay (`net.cpp`, `rollback.cpp`, shared with
   the Android port) and the Cloudflare Worker client (`net_worker.cpp`).
 
 More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (transpiler and runtime) and
@@ -216,7 +220,8 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (transpiler and runtim
 
 | Path | Contents |
 |---|---|
-| `src/` | Original MultiHero 0.96 Blitz source by mhman (unchanged) |
+| `src/` | Original MultiHero 0.96 Blitz source by mhman; additions of the port: `online.bb`, `port.bb`, `bayu.bb`, `jutsu.bb`, lines marked `;[android port]` |
+| `port_assets/` | Graphics made for the port (Bayu, effects), drawn by `tools/mkbayu.py` and `tools/mkfx.py` |
 | `tools/` | `bb2cpp.py` transpiler, `prep_assets.py` asset preparation, font generator |
 | `runtime/` | Blitz 2D runtime, game glue, web backend, headless Linux test backend, `net/` online play |
 | `config/` | `online.cfg` – online server address (bundled with the game data) |
@@ -230,7 +235,9 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (transpiler and runtim
 
 - The level editor (`Editor.bb`) is not ported.
 - "Players online" counts the players in the public rooms; players in private (code) rooms cannot
-  be counted by the current server. Browser, Android (1.8.0+) and PC (MultiHero Online 1.8.0+) players play together.
+  be counted by the current server.
+- Browser, Android and PC players play together from version 1.8.0 on. If somebody in the room has a version before
+  1.10, the match uses the older lockstep netcode (more input delay).
 - On iPhone/iPad, full screen and screen-rotation lock depend on Safari's support.
 - Tested in Chromium (desktop and phone-sized touch layout). Please report problems in other
   browsers in the Issues.
@@ -252,7 +259,7 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (transpiler and runtim
 ## License
 
 The porting code (`tools/`, `runtime/`, `web/`, `scripts/`, `build_web.sh`, `.github/`, `docs/`) is
-released under the [MIT License](LICENSE). The original game source in `src/` and the game data
+released under the [MIT License](LICENSE), like `port_assets/` and the port's own files in `src/`. The original game source in `src/` and the game data
 remain under their owners' terms — see [NOTICE.md](NOTICE.md).
 
 ## Donation
