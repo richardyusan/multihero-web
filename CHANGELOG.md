@@ -3,6 +3,18 @@
 The web version uses the same version number as the
 [Android port](https://github.com/richardyusan/multihero-android).
 
+## 1.11.5 – 2026-12-26
+Same changes as MultiHero Android 1.11.5.
+- **Every enemy fighter can pick up and use items.** For eleven of them (joker, pig, alien, foot clan, shredder, thug, red
+  horns, bowser, thief, turtle, venom) ATTACK on top of an item was only one more attack. Now they pick it up, throw it,
+  swing the club, shoot the guns and use the medkit like the normal characters.
+- Joker's bombs and the alien's acid no longer make the item in the hand disappear.
+- Online: Bayu and the enemy fighters need 1.11.5 for everybody in the room. The normal characters still play together
+  with older versions.
+- Fixed: a player with an older version could still pick an enemy fighter in a room with a newer version. The other screens
+  showed a different fighter and the match went "out of sync" (also between 1.11.3 and 1.11.4). From now on these fighters
+  are locked for both sides unless the versions match.
+
 ## 1.11.4 – 2026-12-25
 Same changes as MultiHero Android 1.11.4.
 - **BLOCK works for every enemy fighter.** Pig, alien, foot clan, red horns, bowser, thief and turtle could not block at all:

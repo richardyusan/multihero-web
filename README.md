@@ -91,7 +91,7 @@ All four are the same Cloudflare Worker; each room is created in its server's re
 links and codes always lead to the right server. Rooms are served by a Cloudflare Worker
 ([richardyusan/multihero-server](https://github.com/richardyusan/multihero-server)); every browser runs
 the game itself and only the players' buttons travel over the network (rollback netcode), so all players see
-the same fight. Bayu and the enemy fighters can be picked when everybody in the room has 1.11.4 or newer. Details, protocol and limits: [docs/ONLINE.md](docs/ONLINE.md).
+the same fight. Bayu and the enemy fighters can be picked when everybody in the room has 1.11.5 or newer. Details, protocol and limits: [docs/ONLINE.md](docs/ONLINE.md).
 
 ## Game data
 
